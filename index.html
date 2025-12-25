@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+    <title>Cadeau à ouvrir</title>
+
+    <style>
+      :root {
+        --bg: #f2f2f2;
+        --text: #222;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        overflow: hidden;
+      }
+
+      #confetti {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 10;
+      }
+
+      .wrap {
+        position: relative;
+        z-index: 20;
+        height: 100%;
+        display: grid;
+        place-items: center;
+        padding: 16px;
+      }
+
+      .card {
+        width: min(720px, 95vw);
+        text-align: center;
+      }
+
+      .hint {
+        margin: 0 0 12px;
+        font-size: 1.05rem;
+        opacity: 0.9;
+      }
+
+      #closed {
+        cursor: pointer;
+        width: min(520px, 90vw);
+        height: auto;
+        transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1),
+          opacity 700ms;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      #opened {
+        display: none;
+        animation: pop 450ms ease-out;
+      }
+
+      @keyframes pop {
+        from {
+          transform: scale(0.96);
+          opacity: 0;
+        }
+        to {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+
+      #openBg {
+        width: min(900px, 95vw);
+        height: auto;
+        border-radius: 14px;
+        display: block;
+        margin: 0 auto 14px;
+      }
+
+      #giftImg {
+        width: min(640px, 92vw);
+        height: auto;
+        border-radius: 14px;
+        display: block;
+        margin: 0 auto 10px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+      }
+
+      .reveal-text {
+        margin: 10px 0 14px;
+        font-size: 1.15rem;
+        line-height: 1.35;
+      }
+
+      .btn {
+        display: inline-block;
+        padding: 11px 16px;
+        border-radius: 10px;
+        text-decoration: none;
+        background: #0b74de;
+        color: white;
+        font-weight: 600;
+      }
+
+      .sound-row {
+        margin-top: 12px;
+        display: none;
+        gap: 10px;
+        justify-content: center;
+        align-items: center;
+      }
+
+      .sound-btn {
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        background: white;
+        border-radius: 10px;
+        padding: 9px 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .fineprint {
+        margin-top: 10px;
+        font-size: 0.9rem;
+        opacity: 0.75;
+      }
+    </style>
+  </head>
+
+  <body>
+    <canvas id="confetti"></canvas>
+
+    <div class="wrap">
+      <div class="card">
+        <p class="hint">
+          J’ai un cadeau pour toi. Clique sur le paquet pour l’ouvrir.
+        </p>
+
+        <!-- Paquet fermé -->
+        <img
+          id="closed"
+          src="gift_closed.png"
+          alt="Cliquez pour ouvrir le cadeau"
+        />
+
+        <!-- Ouverture + révélation -->
+        <div id="opened">
+          <!-- Background d'ouverture (optionnel) -->
+          <!-- <img id="openBg" src="gift_open.png" alt="" /> -->
+
+          <!-- Le "cadeau" -->
+          <img
+            id="giftImg"
+            src="climatiseur.avif"
+            alt="Climatiseur Midea porta split"
+          />
+
+          <div class="reveal-text">
+            Surprise ! Un superbe
+            <strong>Climatiseur</strong>.
+          </div>
+
+          <!-- <a
+            class="btn"
+            href="https://france.shenyun.com/paris"
+            target="_blank"
+            rel="noopener"
+          >
+            Voir le spectacle
+          </a> -->
+
+          <div class="sound-row" id="soundRow">
+            <button class="sound-btn" id="enableSound">Activer le son</button>
+            <span class="fineprint"
+              >Si ton navigateur bloque le son, clique ici puis ré-ouvre le
+              cadeau.</span
+            >
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Audio (son d'ouverture) -->
+    <audio id="openSound" preload="auto">
+      <source src="open.mp3" type="audio/mp3" />
+    </audio>
+
+    <script>
+      // ---------- Confetti (canvas) ----------
+      const canvas = document.getElementById("confetti");
+      const ctx = canvas.getContext("2d");
+
+      function resize() {
+        canvas.width = Math.floor(window.innerWidth * devicePixelRatio);
+        canvas.height = Math.floor(window.innerHeight * devicePixelRatio);
+        canvas.style.width = window.innerWidth + "px";
+        canvas.style.height = window.innerHeight + "px";
+        ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      let confettiRunning = false;
+      let particles = [];
+      let confettiEndAt = 0;
+
+      function rand(min, max) {
+        return Math.random() * (max - min) + min;
+      }
+
+      function launchConfetti(durationMs = 2500, count = 180) {
+        const w = window.innerWidth,
+          h = window.innerHeight;
+        particles = [];
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x: rand(0, w),
+            y: rand(-40, -10),
+            vx: rand(-2.2, 2.2),
+            vy: rand(2.2, 5.2),
+            size: rand(4, 10),
+            rot: rand(0, Math.PI),
+            vr: rand(-0.2, 0.2),
+            hue: rand(0, 360),
+            alpha: rand(0.7, 1.0),
+          });
+        }
+        confettiRunning = true;
+        confettiEndAt = performance.now() + durationMs;
+        requestAnimationFrame(tickConfetti);
+      }
+
+      function tickConfetti(t) {
+        if (!confettiRunning) return;
+
+        const w = window.innerWidth,
+          h = window.innerHeight;
+        ctx.clearRect(0, 0, w, h);
+
+        for (const p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vr;
+          p.vy += 0.02; // gravité légère
+
+          // Dessin rectangle confetti
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = `hsl(${p.hue} 90% 55%)`;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.7);
+          ctx.restore();
+        }
+
+        // Nettoyage des particules sorties
+        particles = particles.filter((p) => p.y < h + 30);
+
+        if (t < confettiEndAt && particles.length > 0) {
+          requestAnimationFrame(tickConfetti);
+        } else {
+          confettiRunning = false;
+          ctx.clearRect(0, 0, w, h);
+        }
+      }
+
+      // ---------- Son ----------
+      const openSound = document.getElementById("openSound");
+      const soundRow = document.getElementById("soundRow");
+      const enableSoundBtn = document.getElementById("enableSound");
+
+      let soundUnlocked = false;
+
+      async function tryPlaySound() {
+        try {
+          openSound.currentTime = 0;
+          await openSound.play();
+          soundUnlocked = true;
+          soundRow.style.display = "none";
+        } catch (e) {
+          // Autoplay bloqué : proposer un bouton d'activation
+          soundRow.style.display = "flex";
+        }
+      }
+
+      enableSoundBtn.addEventListener("click", async () => {
+        // “débloque” l’audio par une action utilisateur explicite
+        await tryPlaySound();
+      });
+
+      // ---------- Logique ouverture ----------
+      const closed = document.getElementById("closed");
+      const opened = document.getElementById("opened");
+      let openedOnce = false;
+
+      closed.addEventListener("click", async () => {
+        if (openedOnce) return;
+        openedOnce = true;
+
+        // Effet “zoom out” du paquet
+        closed.style.transform = "scale(0.02)";
+        closed.style.opacity = "0";
+
+        // Déclenche son + confetti dès le clic
+        launchConfetti(2600, 220);
+        await tryPlaySound();
+
+        // Puis révélation
+        setTimeout(() => {
+          closed.style.display = "none";
+          opened.style.display = "block";
+        }, 650);
+      });
+    </script>
+  </body>
+</html>
